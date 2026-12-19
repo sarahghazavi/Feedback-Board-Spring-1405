@@ -19,3 +19,9 @@ class Feedback(Base):
         default=datetime.utcnow,
         onupdate=datetime.utcnow,
     )
+
+class AdminSession(Base):
+    __tablename__ = "admin_sessions"
+
+    token_digest = Column(String(64), primary_key=True)
+    expires_at = Column(Integer, nullable=False, index=True)

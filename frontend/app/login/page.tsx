@@ -40,7 +40,7 @@ export default function LoginPage() {
             const data: { access_token: string; token_type: string } =
                 await response.json();
 
-            localStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, data.access_token);
+            sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, data.access_token);
             router.push("/admin");
         } catch {
             setErrorMessage("نام کاربری یا رمز عبور اشتباه است.");

@@ -2,15 +2,17 @@ import os
 import secrets
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from app import crud, models, schemas
 from app.database import Base, engine, get_db
+from app.auth import create_session, load_admin_settings, require_admin
 
 load_dotenv()
 
+admin_settings = load_admin_settings()
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
@@ -21,10 +23,6 @@ app = FastAPI(
 
 frontend_origin = os.getenv("FRONTEND_ORIGIN", "http://localhost:3000")
 
-admin_username = os.getenv("ADMIN_USERNAME", "admin")
-admin_password = os.getenv("ADMIN_PASSWORD", "admin123")
-admin_token = os.getenv("ADMIN_TOKEN", "change-this-local-admin-token")
-
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[frontend_origin, "http://127.0.0.1:3000"],
@@ -34,33 +32,15 @@ app.add_middleware(
 )
 
 
-def require_admin(authorization: str | None = Header(default=None)) -> bool:
-    if authorization is None or not authorization.startswith("Bearer "):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Admin authentication is required.",
-        )
-
-    token = authorization.replace("Bearer ", "", 1).strip()
-
-    if not secrets.compare_digest(token, admin_token):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid admin token.",
-        )
-
-    return True
-
-
 @app.get("/health")
 def health_check():
     return {"status": "ok"}
 
 
 @app.post("/auth/login", response_model=schemas.LoginResponse)
-def login(login_data: schemas.LoginRequest):
-    is_valid_username = secrets.compare_digest(login_data.username, admin_username)
-    is_valid_password = secrets.compare_digest(login_data.password, admin_password)
+def login(login_data: schemas.LoginRequest, db: Session = Depends(get_db)):
+    is_valid_username = secrets.compare_digest(login_data.username.encode("utf-8"), admin_settings.username.encode("utf-8"))
+    is_valid_password = secrets.compare_digest(login_data.password.encode("utf-8"), admin_settings.password.encode("utf-8"))
 
     if not is_valid_username or not is_valid_password:
         raise HTTPException(
@@ -69,9 +49,17 @@ def login(login_data: schemas.LoginRequest):
         )
 
     return {
-        "access_token": admin_token,
+        "access_token": create_session(db, admin_settings),
+        "expires_in": admin_settings.session_ttl,
         "token_type": "bearer",
     }
+
+
+@app.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(session: models.AdminSession = Depends(require_admin), db: Session = Depends(get_db)):
+    db.delete(session)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @app.post(

@@ -1,329 +1,115 @@
 # Feedback Board
 
-A simple fullstack feedback management system built as an entry task for the **Fullstack Builder Residency**.
+A fullstack feedback tracker by **Sara Ghazavi**, built for the Fullstack Builder
+Residency. Visitors submit feedback; an administrator reviews it and moves it
+through `submitted`, `in_review`, and `resolved`.
 
-🌐 **Live Demo:** https://feedback.saragh.ir
+[Live site](https://feedback.saragh.ir) · [API docs locally](http://127.0.0.1:8000/docs)
 
----
+## Screenshots
 
-## Overview
+![Public feedback form](screenshots/home.png)
+![Admin login](screenshots/login.png)
+![Admin dashboard](screenshots/dashboard.png)
 
-Feedback Board is a small end-to-end product that allows users to submit feedback and allows an admin to review, track, and update the status of each feedback item.
+## Stack and layout
 
-The goal of this project was to build a clean and functional product with a simple architecture, clear API design, persistent data storage, authentication for admin-only actions, and a deployable setup.
+- `backend/`: Python 3.11+, FastAPI, SQLAlchemy, SQLite, Pydantic.
+- `frontend/`: Node 22+, Next.js, TypeScript, Tailwind CSS.
+- `docker-compose.yml`: containers bound to localhost for use behind an HTTPS proxy.
 
----
+## Run locally
 
-## Features
+From the repository root:
 
-### Public User
-
-* Submit feedback using a simple public form
-* Feedback includes:
-
-  * Title
-  * Message
-* Newly submitted feedback is created with the default status: `submitted`
-
-### Admin
-
-* Admin login page
-* Protected admin dashboard
-* View all submitted feedbacks
-* View summary statistics
-* Update feedback status:
-
-  * `submitted`
-  * `in_review`
-  * `resolved`
-* Logout functionality
-
-### Deployment
-
-* Dockerized backend and frontend
-* Docker Compose setup
-* Deployed on a VPS
-* Nginx reverse proxy
-* HTTPS enabled with SSL
-* Backend and frontend are only exposed locally behind Nginx
-
----
-
-## Tech Stack
-
-### Backend
-
-* Python
-* FastAPI
-* SQLAlchemy
-* SQLite
-* Pydantic
-* Uvicorn
-
-### Frontend
-
-* Next.js
-* TypeScript
-* Tailwind CSS
-
-### DevOps
-
-* Docker
-* Docker Compose
-* Nginx
-* SSL / HTTPS
-
----
-
-## Local Setup
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/sarahghazavi/Feedback-Board-Spring-1405.git
-cd Feedback-Board-Spring-1405
+```sh
+python3 -m venv backend/.venv
+backend/.venv/bin/pip install -r backend/requirements-test.txt
+cp backend/.env.example backend/.env
 ```
 
----
+Edit `backend/.env`: set your own `ADMIN_USERNAME` and a unique `ADMIN_PASSWORD`
+of at least 12 characters. There are no default login credentials. The backend
+loads this file relative to its working directory, so launch it from `backend/`:
 
-## Run Locally Without Docker
-
-### 2. Backend Setup
-
-```bash
+```sh
 cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+.venv/bin/uvicorn app.main:app --reload
 ```
 
-Create a `.env` file inside the `backend` directory:
+In another terminal, from the repository root:
 
-```env
-DATABASE_URL=sqlite:///./feedback_board.db
-FRONTEND_ORIGIN=http://localhost:3000
-
-ADMIN_USERNAME=admin
-ADMIN_PASSWORD=admin123
-ADMIN_TOKEN=change-this-local-admin-token
-```
-
-Run the backend:
-
-```bash
-uvicorn app.main:app --reload
-```
-
-Backend will be available at:
-
-```text
-http://127.0.0.1:8000
-```
-
-Health check:
-
-```bash
-curl http://127.0.0.1:8000/health
-```
-
----
-
-### 3. Frontend Setup
-
-Open another terminal:
-
-```bash
+```sh
 cd frontend
-npm install
-```
-
-Create a `.env.local` file inside the `frontend` directory:
-
-```env
-NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
-```
-
-Run the frontend:
-
-```bash
+npm ci
+cp .env.example .env.local
 npm run dev
 ```
 
-Frontend will be available at:
+Open <http://localhost:3000>. The API runs at <http://127.0.0.1:8000>.
+`FRONTEND_ORIGIN` must match the browser's frontend origin, including its port.
+`NEXT_PUBLIC_API_URL` is embedded during the frontend build; rebuild after changing it.
 
-```text
-http://localhost:3000
-```
+## Docker
 
----
-
-## Run with Docker
-
-Create a `.env` file in the project root:
-
-```env
-NEXT_PUBLIC_API_URL=http://localhost:8000
-FRONTEND_ORIGIN=http://localhost:3000
-
-ADMIN_USERNAME=admin
-ADMIN_PASSWORD=admin123
-ADMIN_TOKEN=change-this-local-admin-token
-```
-
-Run the project:
-
-```bash
+```sh
+cp .env.example .env
+# Edit .env and set your own admin username and password before continuing.
 docker compose up --build
 ```
 
-Frontend:
+The SQLite database and sessions persist in the `backend_data` volume. API and
+frontend ports bind only to `127.0.0.1`; configure your HTTPS reverse proxy for
+public access. Set `NEXT_PUBLIC_API_URL` to the browser-accessible API URL and
+`FRONTEND_ORIGIN` to the public frontend origin before building for deployment.
 
-```text
-http://localhost:3000
+## Admin sessions and upgrade notes
+
+A successful login creates a separate random bearer token. Only its SHA-256
+digest and expiry are stored in the database. Sessions expire after 3600 seconds
+by default (`ADMIN_SESSION_TTL_SECONDS`, allowed range 60–86400). Logging out
+revokes that session on the server. Other active sessions remain valid.
+
+The browser keeps its token in `sessionStorage` and redirects to login on HTTP
+401. Closing a tab clears its browser copy; the server copy expires on schedule.
+Use HTTPS outside localhost. This remains a small, single-admin application;
+it does not implement account recovery, multi-user roles, or login rate limiting.
+Apply rate limiting at the reverse proxy for an Internet-facing deployment.
+
+For an existing deployment, remove `ADMIN_TOKEN`, set explicit credentials, and
+restart the backend. The additional session table is created automatically;
+existing feedback rows are preserved. Previously issued static tokens stop
+working and admins must log in again. Changing credentials does not revoke
+already issued sessions; clear the `admin_sessions` table when rotating access
+in response to a compromised credential.
+
+## API
+
+| Method | Path | Access / behavior |
+| --- | --- | --- |
+| GET | `/health` | Public health response |
+| POST | `/feedback` | Public `{ "title": "...", "message": "..." }` |
+| POST | `/auth/login` | Explicit username/password; returns `access_token`, `token_type`, `expires_in` |
+| POST | `/auth/logout` | Bearer token; revokes current session, HTTP 204 |
+| GET | `/feedback` | Bearer token; lists feedback |
+| PATCH | `/feedback/{id}/status` | Bearer token; `{ "status": "in_review" }` |
+
+Use `Authorization: Bearer <access_token>` for protected endpoints. Interactive
+request/response schemas are available at `/docs`. Empty or whitespace-only
+feedback and unknown statuses are rejected with HTTP 422.
+
+## Checks
+
+```sh
+cd backend
+.venv/bin/python -m unittest discover -s tests -v
+cd ../frontend
+npm ci
+npm run lint
+npm run build
 ```
 
-Backend:
-
-```text
-http://localhost:8000
-```
-
----
-
-## Admin Login
-
-Default local admin credentials:
-
-```text
-username: admin
-password: admin123
-```
-
-These values are configurable through environment variables.
-
-For security reasons, production admin credentials are not included in this repository.
-
----
-
-## API Endpoints
-
-### Health Check
-
-```http
-GET /health
-```
-
----
-
-### Submit Feedback
-
-```http
-POST /feedback
-```
-
-Request body:
-
-```json
-{
-  "title": "Login issue",
-  "message": "I cannot log in to my account."
-}
-```
-
-Response example:
-
-```json
-{
-  "id": 1,
-  "title": "Login issue",
-  "message": "I cannot log in to my account.",
-  "status": "submitted",
-  "created_at": "2026-06-17T18:19:48.190038",
-  "updated_at": "2026-06-17T18:19:48.190056"
-}
-```
-
----
-
-### Admin Login
-
-```http
-POST /auth/login
-```
-
-Request body:
-
-```json
-{
-  "username": "admin",
-  "password": "admin123"
-}
-```
-
-Response example:
-
-```json
-{
-  "access_token": "admin-token",
-  "token_type": "bearer"
-}
-```
-
----
-
-### List Feedbacks
-
-Protected endpoint:
-
-```http
-GET /feedback
-```
-
-Required header:
-
-```http
-Authorization: Bearer <admin-token>
-```
-
----
-
-### Update Feedback Status
-
-Protected endpoint:
-
-```http
-PATCH /feedback/{feedback_id}/status
-```
-
-Request body:
-
-```json
-{
-  "status": "in_review"
-}
-```
-
-Valid statuses:
-
-```text
-submitted
-in_review
-resolved
-```
-
----
-
-## Assumptions
-
-* Public users can only submit feedback.
-* Only the admin can view feedbacks and update their statuses.
-* Feedback deletion is not included because the task focuses on registration, tracking, and status management.
-* SQLite is enough for local review and simple deployment.
-* Admin credentials and tokens should be provided through environment variables.
-* Production secrets are not committed to the repository.
-
----
-
-## Author
-
-Built by **Sara Ghazavi** as an entry task for the **Fullstack Builder Residency**.
+The API suite uses an isolated SQLite database and test-only credentials. It
+covers session uniqueness, digest storage, expiry, logout, rejection of the old
+shared token, authorization, CORS, validation, and the feedback status lifecycle.
+GitHub Actions runs it on Python 3.11 and 3.12 and checks frontend lint/build.

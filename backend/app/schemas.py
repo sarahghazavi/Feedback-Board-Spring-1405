@@ -11,6 +11,8 @@ class FeedbackStatus(str, Enum):
 
 
 class FeedbackCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     title: str = Field(..., min_length=3, max_length=150)
     message: str = Field(..., min_length=5, max_length=2000)
 
@@ -38,3 +40,4 @@ class LoginRequest(BaseModel):
 class LoginResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    expires_in: int

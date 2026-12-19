@@ -12,7 +12,7 @@ function getAdminToken() {
         return "";
     }
 
-    return localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) || "";
+    return sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) || "";
 }
 
 type FeedbackStatus = "submitted" | "in_review" | "resolved";
@@ -74,7 +74,7 @@ export default function AdminPage() {
             });
 
             if (response.status === 401) {
-                localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+                sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
                 router.replace("/login");
                 return;
             }
@@ -114,7 +114,7 @@ export default function AdminPage() {
             });
 
             if (response.status === 401) {
-                localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+                sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
                 router.replace("/login");
                 return;
             }
@@ -163,9 +163,19 @@ export default function AdminPage() {
 
                     <div className="flex items-center gap-3">
                         <button
-                            onClick={() => {
-                                localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
-                                router.push("/login");
+                            onClick={async () => {
+                                const token = getAdminToken();
+                                try {
+                                    await fetch(`${API_URL}/auth/logout`, {
+                                        method: "POST",
+                                        headers: { Authorization: `Bearer ${token}` },
+                                    });
+                                } catch {
+                                    // The local session is cleared even when the API is unreachable.
+                                } finally {
+                                    sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+                                    router.replace("/login");
+                                }
                             }}
                             className="rounded-2xl border border-red-100 bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 shadow-sm transition hover:bg-red-100"
                         >
