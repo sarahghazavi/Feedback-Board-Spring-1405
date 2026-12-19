@@ -42,6 +42,7 @@ export default function AdminPage() {
     const router = useRouter();
     const [feedbacks, setFeedbacks] = useState<Feedback[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [reloadKey, setReloadKey] = useState(0);
     const [updatingId, setUpdatingId] = useState<number | null>(null);
     const [errorMessage, setErrorMessage] = useState("");
 
@@ -130,7 +131,7 @@ export default function AdminPage() {
         }
         void loadFeedbacks();
         return () => controller.abort();
-    }, [router]);
+    }, [router, reloadKey]);
 
     return (
         <main className="min-h-screen overflow-hidden bg-[#f8fafc] text-slate-950">
@@ -200,7 +201,11 @@ export default function AdminPage() {
                     </div>
 
                     <button
-                        onClick={loadFeedbacks}
+                        onClick={() => {
+                            setIsLoading(true);
+                            setErrorMessage("");
+                            setReloadKey((current) => current + 1);
+                        }}
                         disabled={isLoading}
                         className="rounded-2xl bg-slate-950 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-slate-900/10 transition hover:-translate-y-0.5 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
                     >

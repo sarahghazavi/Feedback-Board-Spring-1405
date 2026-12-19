@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { Vazirmatn } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const vazirmatn = Vazirmatn({
-  subsets: ["arabic"],
-  weight: ["400", "500", "600", "700", "800"],
+const vazirmatn = localFont({
+  src: "./fonts/Vazirmatn-Variable.ttf",
+  weight: "100 900",
+  display: "swap",
 });
 
 export const metadata: Metadata = {

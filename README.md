@@ -49,6 +49,7 @@ npm run dev
 Open <http://localhost:3000>. The API runs at <http://127.0.0.1:8000>.
 `FRONTEND_ORIGIN` must match the browser's frontend origin, including its port.
 `NEXT_PUBLIC_API_URL` is embedded during the frontend build; rebuild after changing it.
+Vazirmatn is bundled with its open font license, so builds do not need Google Fonts access.
 
 ## Docker
 
@@ -58,7 +59,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-The SQLite database and sessions persist in the `backend_data` volume. API and
+The SQLite database and sessions persist in the `feedback_data` volume. API and
 frontend ports bind only to `127.0.0.1`; configure your HTTPS reverse proxy for
 public access. Set `NEXT_PUBLIC_API_URL` to the browser-accessible API URL and
 `FRONTEND_ORIGIN` to the public frontend origin before building for deployment.
