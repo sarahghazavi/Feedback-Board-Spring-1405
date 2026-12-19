@@ -54,44 +54,6 @@ export default function AdminPage() {
         };
     }, [feedbacks]);
 
-    async function loadFeedbacks() {
-        const token = getAdminToken();
-
-        if (!token) {
-            router.replace("/login");
-            return;
-        }
-
-        setIsLoading(true);
-        setErrorMessage("");
-
-        try {
-            const response = await fetch(`${API_URL}/feedback`, {
-                cache: "no-store",
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                },
-            });
-
-            if (response.status === 401) {
-                sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
-                router.replace("/login");
-                return;
-            }
-
-            if (!response.ok) {
-                throw new Error("Failed to load feedbacks.");
-            }
-
-            const data: Feedback[] = await response.json();
-            setFeedbacks(data);
-        } catch {
-            setErrorMessage("خطایی در دریافت فیدبک‌ها رخ داد.");
-        } finally {
-            setIsLoading(false);
-        }
-    }
-
     async function updateStatus(feedbackId: number, status: FeedbackStatus) {
         const token = getAdminToken();
 
@@ -138,8 +100,37 @@ export default function AdminPage() {
     }
 
     useEffect(() => {
-        loadFeedbacks();
-    }, []);
+        const token = getAdminToken();
+        if (!token) {
+            router.replace("/login");
+            return;
+        }
+        const controller = new AbortController();
+        async function loadFeedbacks() {
+            try {
+                const response = await fetch(`${API_URL}/feedback`, {
+                    cache: "no-store",
+                    signal: controller.signal,
+                    headers: { Authorization: `Bearer ${token}` },
+                });
+                if (controller.signal.aborted) return;
+                if (response.status === 401) {
+                    sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+                    router.replace("/login");
+                    return;
+                }
+                if (!response.ok) throw new Error("Failed to load feedbacks.");
+                const data: Feedback[] = await response.json();
+                if (!controller.signal.aborted) setFeedbacks(data);
+            } catch {
+                if (!controller.signal.aborted) setErrorMessage("خطایی در دریافت فیدبک‌ها رخ داد.");
+            } finally {
+                if (!controller.signal.aborted) setIsLoading(false);
+            }
+        }
+        void loadFeedbacks();
+        return () => controller.abort();
+    }, [router]);
 
     return (
         <main className="min-h-screen overflow-hidden bg-[#f8fafc] text-slate-950">
